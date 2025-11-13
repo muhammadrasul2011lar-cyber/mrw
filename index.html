@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doska Mode — Beginner English Words</title>
+<style>
+:root{
+  --bg:#071029; --accent:#06b6d4; --good:#10b981; --bad:#ef4444; --text:#e6eef8; --muted:#9fb0c7;
+}
+*{box-sizing:border-box}
+html,body{height:100%; margin:0; font-family:Inter, sans-serif; background:linear-gradient(180deg,#041022,#091826); color:var(--text); display:flex; justify-content:center; align-items:center; padding:18px;}
+.board{width:100%; max-width:1200px; padding:20px; border-radius:12px; background:rgba(0,0,0,0.12);}
+header{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px}
+.level-group{display:flex; gap:8px}
+.level-btn{padding:10px 14px; border-radius:10px; background:transparent; border:2px solid rgba(255,255,255,0.04); color:var(--text); cursor:pointer; font-weight:700}
+.level-btn.active{background:linear-gradient(90deg,#065f46,#10b981); color:white; border:none}
+.main{display:grid; grid-template-columns:1fr 320px; gap:14px}
+@media (max-width:980px){ .main{grid-template-columns:1fr} }
+.play{ padding:16px; border-radius:10px; background:rgba(0,0,0,0.18) }
+.scrambled{ font-size:44px; letter-spacing:10px; text-align:center; padding:12px 10px; border-radius:10px; background:rgba(255,255,255,0.02); user-select:none; min-width:280px; margin:6px auto }
+.assembled{ font-size:34px; text-align:center; padding:10px; margin-top:8px; border-radius:8px; background:rgba(0,0,0,0.25); min-height:56px; display:flex; align-items:center; justify-content:center; gap:8px }
+.letters{ margin-top:12px; display:grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap:10px }
+.letter-btn{ padding:18px; border-radius:12px; font-size:28px; font-weight:800; text-align:center; border:2px solid rgba(255,255,255,0.03); cursor:pointer; background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02)); }
+.letter-btn.disabled{ opacity:.25; pointer-events:none; transform:scale(.98) }
+.actions{ display:flex; gap:10px; margin-top:12px }
+.big-btn{ flex:1; padding:14px; border-radius:12px; font-weight:800; font-size:18px; border:none; cursor:pointer; color:white }
+.btn-check{ background:linear-gradient(90deg,#065f46,#10b981) }
+.btn-skip{ background:linear-gradient(90deg,#7c3aed,#06b6d4) }
+.btn-back{ background:linear-gradient(90deg,#334155,#64748b) }
+.side{ padding:14px; border-radius:10px; background:rgba(0,0,0,0.12) }
+.stat{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px }
+.stat .label{ color:var(--muted); font-weight:800 } .stat .value{ font-size:26px; font-weight:900; color:var(--accent) }
+.progress{ height:12px; background:rgba(255,255,255,0.04); border-radius:999px; overflow:hidden }
+.progress > i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#06b6d4,#8b5cf6); }
+.result-banner{ margin-top:12px; padding:10px; border-radius:8px; text-align:center; font-weight:800; display:none }
+input{opacity:0; height:0; position:absolute; pointer-events:none}
+</style>
+</head>
+<body>
+<div class="board">
+  <header>
+    <div><strong>Doska Mode — Beginner Words</strong></div>
+    <div class="level-group">
+      <button class="level-btn" data-size="easy">Easy (2-4)</button>
+      <button class="level-btn" data-size="normal">Normal (4-6)</button>
+      <button class="level-btn" data-size="hard">Hard (6-7)</button>
+      <button id="startBtn" class="level-btn" style="min-width:88px;background:linear-gradient(90deg,#065f46,#10b981);color:white">Start</button>
+    </div>
+  </header>
+  <div class="main">
+    <section class="play">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800">
+        <div>Level: <span id="levelLabel">Beginner</span></div>
+        <div>Question: <span id="qCount">0</span>/10</div>
+      </div>
+      <div id="scrambled" class="scrambled">— — —</div>
+      <div id="assembled" class="assembled"></div>
+      <div id="lettersGrid" class="letters"></div>
+      <div class="actions">
+        <button id="backBtn" class="big-btn btn-back">↩︎ Back</button>
+        <button id="checkBtn" class="big-btn btn-check">✅ Check</button>
+        <button id="skipBtn" class="big-btn btn-skip">🔄 Skip</button>
+      </div>
+      <div id="hint" style="margin-top:8px;color:var(--muted)">Touch letters to build the word.</div>
+      <div id="resultBanner" class="result-banner"></div>
+    </section>
+    <aside class="side">
+      <div class="stat"><div class="label">Score</div><div id="score" class="value">0</div></div>
+      <div class="stat"><div class="label">Correct</div><div id="correct" class="value">0</div></div>
+      <div class="stat"><div class="label">Wrong</div><div id="wrong" class="value">0</div></div>
+      <div style="margin-top:8px"><div class="label" style="margin-bottom:6px">Progress</div>
+        <div class="progress"><i id="progbar"></i></div>
+      </div>
+      <div style="margin-top:12px">
+        <button id="replay" class="level-btn" style="width:100%">Restart</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const SIZE_RANGES = {easy:{min:2,max:4}, normal:{min:4,max:6}, hard:{min:6,max:7}};
+let chosenSize='easy', usedWords=new Set(), fallbackPool=null, currentWord=null, scrambledLetters=[], assembledArr=[], qIndex=0,score=0,correct=0,wrong=0;
+const TOTAL=10;
+
+const sizeBtns=document.querySelectorAll('.level-btn[data-size]');
+const startBtn=document.getElementById('startBtn');
+const levelLabel=document.getElementById('levelLabel');
+const scrambledEl=document.getElementById('scrambled');
+const lettersGrid=document.getElementById('lettersGrid');
+const assembledEl=document.getElementById('assembled');
+const checkBtn=document.getElementById('checkBtn');
+const backBtn=document.getElementById('backBtn');
+const skipBtn=document.getElementById('skipBtn');
+const scoreEl=document.getElementById('score');
+const correctEl=document.getElementById('correct');
+const wrongEl=document.getElementById('wrong');
+const progBar=document.getElementById('progbar');
+const replayBtn=document.getElementById('replay');
+const resultBanner=document.getElementById('resultBanner');
+
+sizeBtns.forEach(btn=>{btn.addEventListener('click',()=>{sizeBtns.forEach(b=>b.classList.remove('active'));btn.classList.add('active');chosenSize=btn.dataset.size;levelLabel.textContent='Beginner ('+chosenSize+')';});});
+document.querySelector('.level-btn[data-size="easy"]').classList.add('active');
+startBtn.addEventListener('click',startGame);
+replayBtn.addEventListener('click',resetGame);
+
+function shuffleArray(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function scramble(word){if(word.length<=2)return word.split('').reverse().join('');for(let t=0;t<40;t++){const arr=word.split('');shuffleArray(arr);const s=arr.join('');if(s.toLowerCase()!==word.toLowerCase())return s;}return word.slice(1)+word[0];}
+
+async function loadFallbackPool(){if(fallbackPool)return fallbackPool;const txt='apple\nbook\ncat\ndog\nball\nmilk\ntree\nsun\npen\nfish\nbird\nhouse\nchair\nwater\nbread\nflower\ngreen\nred\nblue';fallbackPool=txt.split('\n').map(s=>s.trim().toLowerCase());return fallbackPool;}
+
+async function getOneWord(minLen,maxLen){const pool=await loadFallbackPool();const candidates=pool.filter(w=>w.length>=minLen && w.length<=maxLen && !usedWords.has(w));if(candidates.length===0)return null;const pick=candidates[Math.floor(Math.random()*candidates.length)];usedWords.add(pick);return pick;}
+
+async function startGame(){qIndex=0;score=0;correct=0;wrong=0;updateStats();await nextQuestion();}
+async function nextQuestion(){if(qIndex>=TOTAL){endGame();return;}qIndex++;const range=SIZE_RANGES[chosenSize];const word=await getOneWord(range.min,range.max);if(!word){scrambledEl.textContent='No word';showTemp('No words available', 'neutral');return;}currentWord=word;scrambledLetters=scramble(currentWord).split('');assembledArr=[];renderScrambled(scrambledLetters);renderLetters();renderAssembled();resultBanner.style.display='none';updateStats();}
+
+function renderScrambled(arr){scrambledEl.textContent=arr.map(c=>c.toUpperCase()).join(' ');}
+function renderLetters(){lettersGrid.innerHTML='';scrambledLetters.forEach((ch,idx)=>{const btn=document.createElement('button');btn.className='letter-btn';btn.dataset.idx=idx;btn.textContent=ch.toUpperCase();btn.addEventListener('click',onLetterClick);btn.addEventListener('touchstart',onLetterClick,{passive:true});lettersGrid.appendChild(btn);});}
+function renderAssembled(){assembledEl.innerHTML='';assembledArr.forEach(c=>{const span=document.createElement('span');span.textContent=c.toUpperCase();assembledEl.appendChild(span);});}
+const usedIdx=new Set();
+function onLetterClick(e){const btn=e.currentTarget;const idx=Number(btn.dataset.idx);if(usedIdx.has(idx))return;usedIdx.add(idx);btn.classList.add('disabled');assembledArr.push(scrambledLetters[idx]);renderAssembled();}
+backBtn.addEventListener('click',()=>{if(assembledArr.length===0)return;const last=assembledArr.pop();for(let i=scrambledLetters.length-1;i>=0;i--){if(usedIdx.has(i)&&scrambledLetters[i]===last){usedIdx.delete(i);const btn=lettersGrid.querySelector('[data-idx="'+i+'"]');if(btn)btn.classList.remove('disabled');break;}}renderAssembled();});
+checkBtn.addEventListener('click',()=>{checkAnswer();});
+function normalize(s){return String(s||'').trim().toLowerCase();}
+function checkAnswer(){const attempt=assembledArr.join('');if(!attempt){showTemp('Please select letters','neutral');return;}if(normalize(attempt)===normalize(currentWord)){score++;correct++;showResult(true,`Correct! ${currentWord.toUpperCase()}`);}else{wrong++;showResult(false,`Wrong! ${currentWord.toUpperCase()}`);}updateStats();setTimeout(()=>{usedIdx.clear();nextQuestion();},900);}
+skipBtn.addEventListener('click',()=>{wrong++;showResult(false,`Skipped — ${currentWord.toUpperCase()}`);updateStats();setTimeout(()=>{usedIdx.clear();nextQuestion();},800);});
+function showResult(ok,text){resultBanner.style.display='block';resultBanner.textContent=text;resultBanner.style.background=ok?'linear-gradient(90deg,#065f46,#10b981)':'linear-gradient(90deg,#7f1d1d,#ef4444)';}
+function showTemp(text,kind){resultBanner.style.display='block';resultBanner.textContent=text;resultBanner.style.background='linear-gradient(90deg,#334155,#64748b)';setTimeout(()=>resultBanner.style.display='none',800);}
+function updateStats(){scoreEl.textContent=score;correctEl.textContent=correct;wrongEl.textContent=wrong;progBar.style.width=Math.min(100,Math.round((qIndex/TOTAL)*100))+'%';document.getElementById('qCount').textContent=qIndex;}
+function endGame(){scrambledEl.textContent='Game Over';resultBanner.style.display='block';const pct=Math.round((score/TOTAL)*100);resultBanner.textContent=`Result: ${score}/${TOTAL} correct — ${pct}%`;resultBanner.style.background='linear-gradient(90deg,#065f46,#10b981)';lettersGrid.innerHTML='';assembledEl.textContent='';}
+function resetGame(){currentWord=null;scrambledLetters=[];assembledArr=[];usedIdx.clear();qIndex=0;score=0;correct=0;wrong=0;scrambledEl.textContent='— — —';assembledEl.textContent='';lettersGrid.innerHTML='';resultBanner.style.display='none';progBar.style.width='0%';updateStats();}
+document.addEventListener('touchstart',()=>{}, {passive:true});
+resetGame();
+</script>
+</body>
+</html>
